@@ -1,0 +1,19 @@
+# Binaries
+*.exe
+*.out
+/bin/
+
+# Go
+vendor/
+*.sum
+
+# Env
+.env
+*.env
+
+# IDE
+.idea/
+.vscode/
+
+# Docker volumes
+data/
