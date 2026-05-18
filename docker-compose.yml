@@ -1,0 +1,90 @@
+version: '3.9'
+
+services:
+  gateway:
+    build: ./api-gateway
+    ports:
+      - "8080:8080"
+    depends_on:
+      - user-service
+      - match-service
+      - bet-service
+
+  user-service:
+    build: ./user-service
+    depends_on:
+      - postgres-user
+      - redis
+      - nats
+
+  match-service:
+    build: ./match-service
+    depends_on:
+      - postgres-match
+      - redis
+      - nats
+
+  bet-service:
+    build: ./bet-service
+    depends_on:
+      - postgres-bet
+      - redis
+      - nats
+
+  notification-service:
+    build: ./notification-service
+    depends_on:
+      - postgres-notification
+      - nats
+
+  postgres-user:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: users_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+
+  postgres-match:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: matches_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+
+  postgres-bet:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: bets_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+
+  postgres-notification:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: notifications_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+
+  redis:
+    image: redis:7
+
+  nats:
+    image: nats:2
+
+  prometheus:
+    image: prom/prometheus
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+
+  grafana:
+    image: grafana/grafana
+    ports:
+      - "3000:3000"
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.52
+    ports:
+      - "16686:16686"
+
+  loki:
+    image: grafana/loki:2.9.0
