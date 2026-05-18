@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+package common.v1;
+
+option go_package = "github.com/abuka13/adibet/gen/proto/common/v1;commonv1";
+
+import "google/protobuf/timestamp.proto";
+
+message Empty {}
+
+message Money {
+  string amount = 1;
+  string currency = 2;
+}
+
+message Pagination {
+  int32 page = 1;
+  int32 page_size = 2;
+}
+
+message PageInfo {
+  int32 page = 1;
+  int32 page_size = 2;
+  int64 total = 3;
+}

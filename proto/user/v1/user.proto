@@ -1,0 +1,103 @@
+syntax = "proto3";
+
+package user.v1;
+
+option go_package = "github.com/abuka13/adibet/gen/proto/user/v1;userv1";
+
+import "google/protobuf/timestamp.proto";
+import "common/v1/common.proto";
+
+service UserService {
+  rpc Register(RegisterRequest) returns (AuthResponse);
+  rpc Login(LoginRequest) returns (AuthResponse);
+  rpc ValidateToken(ValidateTokenRequest) returns (ValidateTokenResponse);
+  rpc RefreshToken(RefreshTokenRequest) returns (AuthResponse);
+  rpc GetProfile(GetProfileRequest) returns (Profile);
+  rpc GetBalance(GetBalanceRequest) returns (Wallet);
+  rpc Deposit(MoneyOpRequest) returns (Wallet);
+  rpc Withdraw(MoneyOpRequest) returns (Wallet);
+  rpc Credit(MoneyOpRequest) returns (Wallet);
+  rpc GetTransactionHistory(TxHistoryRequest) returns (TxHistoryResponse);
+}
+
+message RegisterRequest {
+  string username = 1;
+  string email = 2;
+  string password = 3;
+}
+
+message LoginRequest {
+  string email = 1;
+  string password = 2;
+}
+
+message AuthResponse {
+  string access_token = 1;
+  string refresh_token = 2;
+  Profile profile = 3;
+}
+
+message ValidateTokenRequest {
+  string access_token = 1;
+}
+
+message ValidateTokenResponse {
+  string user_id = 1;
+  string role = 2;
+  bool valid = 3;
+}
+
+message RefreshTokenRequest {
+  string refresh_token = 1;
+}
+
+message Profile {
+  string id = 1;
+  string username = 2;
+  string email = 3;
+  string role = 4;
+  google.protobuf.Timestamp created_at = 5;
+}
+
+message GetProfileRequest {
+  string user_id = 1;
+}
+
+message Wallet {
+  string id = 1;
+  string user_id = 2;
+  string balance = 3;
+  string currency = 4;
+}
+
+message GetBalanceRequest {
+  string user_id = 1;
+}
+
+message MoneyOpRequest {
+  string user_id = 1;
+  string amount = 2;
+  string reference_id = 3;
+  string description = 4;
+}
+
+message Transaction {
+  string id = 1;
+  string wallet_id = 2;
+  string type = 3;
+  string amount = 4;
+  string status = 5;
+  string reference_id = 6;
+  string description = 7;
+  google.protobuf.Timestamp created_at = 8;
+}
+
+message TxHistoryRequest {
+  string user_id = 1;
+  common.v1.Pagination pagination = 2;
+}
+
+message TxHistoryResponse {
+  repeated Transaction items = 1;
+  common.v1.PageInfo page_info = 2;
+}
