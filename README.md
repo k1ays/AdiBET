@@ -17,15 +17,6 @@ PG      PG       PG          PG
               NATS
 ```
 
-## Services
-
-| Service              | Port  | Description                          |
-|----------------------|-------|--------------------------------------|
-| API Gateway          | 8080  | HTTP entrypoint, JWT, routing        |
-| User Service         | 50051 | Auth, wallet, transactions           |
-| Match Service        | 50052 | Matches, odds, simulation            |
-| Bet Service          | 50053 | Placing bets, settlement, payouts    |
-| Notification Service | —     | Email notifications via SMTP         |
 
 ## Tech Stack
 
