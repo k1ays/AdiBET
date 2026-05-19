@@ -1,0 +1,20 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: gateway
+    static_configs:
+      - targets: ['gateway:9090']
+  - job_name: user-service
+    static_configs:
+      - targets: ['user-service:9090']
+  - job_name: match-service
+    static_configs:
+      - targets: ['match-service:9090']
+  - job_name: bet-service
+    static_configs:
+      - targets: ['bet-service:9090']
+  - job_name: notification-service
+    static_configs:
+      - targets: ['notification-service:9090']

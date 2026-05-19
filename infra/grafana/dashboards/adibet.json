@@ -1,0 +1,62 @@
+{
+  "annotations": {"list": []},
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "links": [],
+  "liveNow": false,
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Active Matches",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"h": 4, "w": 6, "x": 0, "y": 0},
+      "targets": [{"expr": "adibet_match_service_active_matches"}]
+    },
+    {
+      "type": "stat",
+      "title": "Bets placed",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"h": 4, "w": 6, "x": 6, "y": 0},
+      "targets": [{"expr": "sum(adibet_bet_service_bets_placed_total)"}]
+    },
+    {
+      "type": "stat",
+      "title": "Bets settled (won)",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"h": 4, "w": 6, "x": 12, "y": 0},
+      "targets": [{"expr": "sum(adibet_bet_service_bets_settled_total{result=\"won\"})"}]
+    },
+    {
+      "type": "stat",
+      "title": "Notifications sent",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"h": 4, "w": 6, "x": 18, "y": 0},
+      "targets": [{"expr": "sum(adibet_notification_service_notifications_sent_total)"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "HTTP latency p95 (gateway)",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 4},
+      "targets": [{"expr": "histogram_quantile(0.95, sum(rate(adibet_api_gateway_http_request_duration_seconds_bucket[5m])) by (le, route))", "legendFormat": "{{route}}"}]
+    },
+    {
+      "type": "timeseries",
+      "title": "HTTP requests/sec by status",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 4},
+      "targets": [{"expr": "sum by (status) (rate(adibet_api_gateway_http_requests_total[5m]))", "legendFormat": "{{status}}"}]
+    }
+  ],
+  "refresh": "10s",
+  "schemaVersion": 39,
+  "tags": ["adibet"],
+  "templating": {"list": []},
+  "time": {"from": "now-30m", "to": "now"},
+  "timepicker": {},
+  "timezone": "",
+  "title": "AdiBET Overview",
+  "uid": "adibet-overview",
+  "version": 1
+}
