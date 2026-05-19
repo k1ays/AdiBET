@@ -1,0 +1,306 @@
+
+x-go-service: &go-service
+  build:
+    context: .
+    dockerfile: docker/Dockerfile.service
+  restart: unless-stopped
+  environment:
+    JWT_SECRET: ${JWT_SECRET:-adibet-dev-secret-change-me}
+    REDIS_URL: redis://redis:6379/0
+    NATS_URL: nats://nats:4222
+    LOG_LEVEL: info
+  depends_on:
+    redis:
+      condition: service_started
+    nats:
+      condition: service_started
+
+services:
+  postgres-user:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: user_db
+    volumes:
+      - pg_user_data:/var/lib/postgresql/data
+      - ./infra/postgres/user/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d user_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  postgres-match:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: match_db
+    volumes:
+      - pg_match_data:/var/lib/postgresql/data
+      - ./infra/postgres/match/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d match_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  postgres-bet:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: bet_db
+    volumes:
+      - pg_bet_data:/var/lib/postgresql/data
+      - ./infra/postgres/bet/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d bet_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  postgres-notification:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: notification_db
+    volumes:
+      - pg_notification_data:/var/lib/postgresql/data
+      - ./infra/postgres/notification/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d notification_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  nats:
+    image: nats:2.10-alpine
+    restart: unless-stopped
+    command: ["-js", "-m", "8222"]
+    ports:
+      - "8222:8222"
+
+  mailhog:
+    image: mailhog/mailhog:latest
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  user-service:
+    <<: *go-service
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.service
+      args:
+        SERVICE: user-service
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-adibet-dev-secret-change-me}
+      REDIS_URL: redis://redis:6379/0
+      NATS_URL: nats://nats:4222
+      DATABASE_URL: postgresql://postgres:postgres@postgres-user:5432/user_db?sslmode=disable
+      GRPC_PORT: "9091"
+      METRICS_PORT: "9090"
+      LOG_LEVEL: info
+    depends_on:
+      postgres-user:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      nats:
+        condition: service_started
+
+  match-service:
+    <<: *go-service
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.service
+      args:
+        SERVICE: match-service
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-adibet-dev-secret-change-me}
+      REDIS_URL: redis://redis:6379/0
+      NATS_URL: nats://nats:4222
+      DATABASE_URL: postgresql://postgres:postgres@postgres-match:5432/match_db?sslmode=disable
+      GRPC_PORT: "9091"
+      METRICS_PORT: "9090"
+      LOG_LEVEL: info
+    depends_on:
+      postgres-match:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      nats:
+        condition: service_started
+
+  bet-service:
+    <<: *go-service
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.service
+      args:
+        SERVICE: bet-service
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-adibet-dev-secret-change-me}
+      REDIS_URL: redis://redis:6379/0
+      NATS_URL: nats://nats:4222
+      DATABASE_URL: postgresql://postgres:postgres@postgres-bet:5432/bet_db?sslmode=disable
+      GRPC_PORT: "9091"
+      METRICS_PORT: "9090"
+      USER_SERVICE_GRPC: user-service:9091
+      MATCH_SERVICE_GRPC: match-service:9091
+      LOG_LEVEL: info
+    depends_on:
+      postgres-bet:
+        condition: service_healthy
+      user-service:
+        condition: service_started
+      match-service:
+        condition: service_started
+
+  notification-service:
+    <<: *go-service
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.service
+      args:
+        SERVICE: notification-service
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-adibet-dev-secret-change-me}
+      NATS_URL: nats://nats:4222
+      DATABASE_URL: postgresql://postgres:postgres@postgres-notification:5432/notification_db?sslmode=disable
+      GRPC_PORT: "9091"
+      METRICS_PORT: "9090"
+      USER_SERVICE_GRPC: user-service:9091
+      SMTP_HOST: mailhog
+      SMTP_PORT: "1025"
+      SMTP_FROM: noreply@adibet.local
+      LOG_LEVEL: info
+    depends_on:
+      postgres-notification:
+        condition: service_healthy
+      user-service:
+        condition: service_started
+      nats:
+        condition: service_started
+
+  gateway:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.service
+      args:
+        SERVICE: api-gateway
+    restart: unless-stopped
+    environment:
+      HTTP_PORT: "8080"
+      METRICS_PORT: "9090"
+      JWT_SECRET: ${JWT_SECRET:-adibet-dev-secret-change-me}
+      USER_SERVICE_GRPC: user-service:9091
+      MATCH_SERVICE_GRPC: match-service:9091
+      BET_SERVICE_GRPC: bet-service:9091
+      NOTIFICATION_SERVICE_GRPC: notification-service:9091
+      LOG_LEVEL: info
+    ports:
+      - "8080:8080"
+    depends_on:
+      user-service:
+        condition: service_started
+      match-service:
+        condition: service_started
+      bet-service:
+        condition: service_started
+      notification-service:
+        condition: service_started
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.frontend
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      - gateway
+
+  prometheus:
+    image: prom/prometheus:v2.55.0
+    restart: unless-stopped
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    restart: unless-stopped
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+      - loki
+
+  loki:
+    image: grafana/loki:2.9.8
+    restart: unless-stopped
+    command: -config.file=/etc/loki/loki-config.yaml
+    volumes:
+      - ./infra/loki/loki-config.yaml:/etc/loki/loki-config.yaml:ro
+      - loki_data:/loki
+    ports:
+      - "3100:3100"
+
+  promtail:
+    image: grafana/promtail:2.9.8
+    restart: unless-stopped
+    command: -config.file=/etc/promtail/promtail.yaml
+    volumes:
+      - ./infra/promtail/promtail.yaml:/etc/promtail/promtail.yaml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      - loki
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.59
+    restart: unless-stopped
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "16686:16686"
+      - "4318:4318"
+
+volumes:
+  pg_user_data:
+  pg_match_data:
+  pg_bet_data:
+  pg_notification_data:
+  redis_data:
+  grafana_data:
+  loki_data:
