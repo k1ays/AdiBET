@@ -1,0 +1,83 @@
+syntax = "proto3";
+
+package bet.v1;
+
+option go_package = "github.com/abuka13/adibet/gen/proto/bet/v1;betv1";
+
+import "google/protobuf/timestamp.proto";
+import "common/v1/common.proto";
+
+service BetService {
+  rpc PlaceBet(PlaceBetRequest) returns (Bet);
+  rpc GetBet(GetBetRequest) returns (Bet);
+  rpc GetUserBets(GetUserBetsRequest) returns (UserBetsResponse);
+  rpc CancelBet(CancelBetRequest) returns (Bet);
+  rpc Leaderboard(LeaderboardRequest) returns (LeaderboardResponse);
+}
+
+message BetItemInput {
+  string match_id = 1;
+  string odd_id = 2;
+}
+
+message PlaceBetRequest {
+  string user_id = 1;
+  string stake = 2;
+  repeated BetItemInput items = 3;
+}
+
+message BetItem {
+  string id = 1;
+  string bet_id = 2;
+  string match_id = 3;
+  string market_type = 4;
+  string selected_outcome = 5;
+  string odd_value = 6;
+  string result = 7;
+}
+
+message Bet {
+  string id = 1;
+  string user_id = 2;
+  string total_amount = 3;
+  string total_odd = 4;
+  string possible_win = 5;
+  string status = 6;
+  google.protobuf.Timestamp created_at = 7;
+  repeated BetItem items = 8;
+}
+
+message GetBetRequest {
+  string bet_id = 1;
+}
+
+message GetUserBetsRequest {
+  string user_id = 1;
+  string status = 2;
+  common.v1.Pagination pagination = 3;
+}
+
+message UserBetsResponse {
+  repeated Bet bets = 1;
+  common.v1.PageInfo page_info = 2;
+}
+
+message CancelBetRequest {
+  string bet_id = 1;
+  string user_id = 2;
+}
+
+message LeaderboardRequest {
+  int32 limit = 1;
+}
+
+message LeaderboardEntry {
+  string user_id = 1;
+  string username = 2;
+  string total_won = 3;
+  int32 won_bets = 4;
+}
+
+message LeaderboardResponse {
+  repeated LeaderboardEntry entries = 1;
+}
